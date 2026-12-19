@@ -28,4 +28,7 @@ android {
         jvmTarget = "17"
     }
 }
-// No third-party dependencies on purpose: Camera2 + platform APIs only.
+dependencies {
+    // On-device person segmentation for Portrait mode (model is bundled in the APK, no download).
+    implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
+}

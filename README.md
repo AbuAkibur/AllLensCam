@@ -1,29 +1,35 @@
-# AllLensCam
+# AllLensCam v2
 
-A Camera2 app for the CMF Phone 2 Pro (and other multi-camera Android phones) that lets you pick
-**every** camera: 0.6x ultra-wide (8 MP), 1x main (50 MP), 2x telephoto (50 MP) and the front camera.
+Camera2 app for the CMF Phone 2 Pro (and other multi-camera Android phones) with every lens:
+0.6x ultra-wide, 1x main, 2x telephoto and the front camera.
 
-## Build (no Android Studio needed)
-1. Create a GitHub repo and push this folder.
-2. Open the **Actions** tab -> "Build APK" -> download the `AllLensCam-debug-apk` artifact.
-3. Unzip, copy `app-debug.apk` to the phone, install (allow "unknown sources").
+## Modes
+- **Photo**: HDR+-style burst (6 frames, or 9 with "HDR+ enhanced").
+- **Portrait**: 4-frame HDR+ burst, then on-device person segmentation (ML Kit) and a
+  depth-style background blur with bokeh highlights. Switches to the telephoto lens automatically.
+- **Night Sight**: 10 longer, low-ISO frames stacked, strong shadow lift.
 
-Or open the folder in Android Studio and press Run (JDK 17, Android SDK 35).
+## Controls
+Flash (off/auto/on), HDR+ (off/on/enhanced), timer (3 s/10 s), aspect (4:3, 16:9, 1:1),
+grid, 8 MP / 12 MP capture, tap to focus + meter, exposure slider, pinch zoom,
+front/rear flip, last-photo thumbnail, volume keys as shutter.
 
-## How it works
-- `Lens.kt` lists every camera, including the physical sensors hidden behind the logical rear camera.
-- `CameraController.kt` opens a lens in three fallback steps: (1) logical camera + physical-stream
-  routing, (2) direct physical id, (3) logical camera + zoom ratio.
-  The status line under the preview shows which path worked.
-- `BurstMerger.kt` captures a burst (1/4/6/8 frames), aligns it, merges with ghost rejection,
-  then applies shadow lift, saturation and sharpening. Photos go to `DCIM/AllLensCam`.
+## How the HDR+-style pipeline works (BurstMerger.kt)
+1. Burst frames are deliberately under-exposed (-0.5 to -1 EV) to protect highlights.
+2. Frames are aligned globally, then per 32x32 tile (handles parallax and small rotation).
+3. Robust per-pixel merge: the noise threshold is measured from the data, so moving subjects are
+   rejected instead of ghosting.
+4. Local tone mapping: a smooth base layer drives a per-pixel gain that lifts shadows while keeping
+   local detail; the extra gain from under-exposure is rolled off in the highlights so nothing clips.
+5. Saturation and sharpening.
+
+## Build
+Push this folder to GitHub; the "Build APK" workflow produces `app-debug.apk`
+(Actions -> latest run -> Artifacts). Or open in Android Studio (JDK 17, SDK 35).
 
 ## Honest limits
-- This is **not** Google's HDR+ / Night Sight. Those are proprietary and tuned to Pixel sensors.
-  This is an open, HDR+-style multi-frame merge: good noise reduction, no ghosting, but no
-  learned tone mapping, no raw-domain merge, no Night Sight.
-- If Nothing OS does not expose the physical ids to third-party apps, the telephoto/ultra-wide
-  buttons fall back to step 3 (the phone's own camera software picks the lens for that zoom).
-  Check with: `adb shell dumpsys media.camera | grep -i physical`
-- Capture is capped at about 12 MP (the binned size); the 50 MP full-resolution mode is not used.
-- Not tested on a real device (written and unit-tested for the merge maths only).
+- Not Google's HDR+ / Night Sight / Portrait (proprietary, tuned to Pixel hardware and
+  dual-pixel depth). These are open approximations.
+- Portrait works for people only (no depth sensor): pets and objects are not blurred around.
+- Pinch zoom may be ignored on lenses opened through physical-camera routing.
+- No video, panorama, Top Shot, RAW or Lens.
